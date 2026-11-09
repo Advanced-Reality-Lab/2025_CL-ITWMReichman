@@ -8,13 +8,20 @@ public class CityWalker : MonoBehaviour
     public float distance;          // current distance along the loop
     public bool reverse;
 
+    const float ActiveDistance = 48f;
+
     float[] _cum;
     float _total;
+    Renderer[] _renderers;
+    Animation[] _anims;
+    bool _shown = true;
 
     void Start()
     {
         Prepare();
-        foreach (var anim in GetComponentsInChildren<Animation>())
+        _renderers = GetComponentsInChildren<Renderer>(true);
+        _anims = GetComponentsInChildren<Animation>(true);
+        foreach (var anim in _anims)
         {
             anim.wrapMode = WrapMode.Loop;
             if (anim.clip != null) anim[anim.clip.name].speed = speed / 1.3f;
@@ -31,7 +38,35 @@ public class CityWalker : MonoBehaviour
         _total = _cum[path.Length];
     }
 
-    void Update() { Step(Time.deltaTime); }
+    void Update()
+    {
+        var cam = Camera.main;
+        if (cam != null)
+        {
+            float reach = ActiveDistance * ActiveDistance;
+            bool show = (transform.position - cam.transform.position).sqrMagnitude <= reach;
+            if (show != _shown) SetShown(show);
+            if (!show)
+            {
+                if (_cum == null) Prepare();
+                if (_total > 0.1f)
+                    distance = Mathf.Repeat(distance + (reverse ? -speed : speed) * Time.deltaTime, _total);
+                return;
+            }
+        }
+        Step(Time.deltaTime);
+    }
+
+    void SetShown(bool show)
+    {
+        _shown = show;
+        if (_renderers != null)
+            for (int i = 0; i < _renderers.Length; i++)
+                if (_renderers[i] != null) _renderers[i].enabled = show;
+        if (_anims != null)
+            for (int i = 0; i < _anims.Length; i++)
+                if (_anims[i] != null) _anims[i].enabled = show;
+    }
 
     // Also driven from the editor by Tools/Euro Blocks/Preview Pedestrians Walking.
     public void Step(float dt)

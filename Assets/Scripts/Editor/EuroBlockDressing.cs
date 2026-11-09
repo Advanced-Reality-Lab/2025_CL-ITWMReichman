@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // Street furniture for the European blocks: bus stops on long street edges, palms along the
@@ -30,7 +31,8 @@ public static partial class EuroBlockLayout
     };
     const string AuraDir = "Assets/Aura Landscape/Prefabs/";
     static readonly string[] WalkerPaths = { "Assets/Walking.fbx", "Assets/Walking (1).fbx" };
-    const float WalkerSpacing = 200f;   // metres of sidewalk per pedestrian (each model is ~50k triangles)
+    const float WalkerSpacing = 58f;    // metres of sidewalk per pedestrian, each direction
+    const int MaxWalkersPerSide = 8;
     const float WalkerScale = 0.82f;
 
     static void SpawnWalker(GameObject model, Transform parent, Vector3[] path, float startDist, bool reverse, float speed)
@@ -55,6 +57,13 @@ public static partial class EuroBlockLayout
         inst.transform.localRotation = Quaternion.identity;
         inst.transform.localScale = Vector3.one * WalkerScale;
         var rs = inst.GetComponentsInChildren<Renderer>();
+        for (int i = 0; i < rs.Length; i++)
+        {
+            rs[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rs[i].receiveShadows = false;
+        }
+        foreach (var skin in inst.GetComponentsInChildren<SkinnedMeshRenderer>())
+            skin.updateWhenOffscreen = false;
         if (rs.Length > 0)
         {
             Bounds bb = rs[0].bounds;
@@ -180,23 +189,9 @@ public static partial class EuroBlockLayout
                 }
             }
 
-            // Pedestrians walking the sidewalk loop around the block, between the trees and the facades.
+            // Two sidewalk lanes around the block, walking opposite ways.
             if (walkers.Count > 0)
-            {
-                var loop = Offset(b.poly, 1.9f);
-                float perim = 0f;
-                for (int i = 0; i < loop.Count; i++) perim += Vector3.Distance(loop[i], loop[(i + 1) % loop.Count]);
-                int count = Mathf.FloorToInt(perim / WalkerSpacing);
-                if (count == 0 && perim > 160f) count = 1;
-                var path = new Vector3[loop.Count];
-                for (int i = 0; i < loop.Count; i++) path[i] = new Vector3(loop[i].x, GroundY, loop[i].z);
-                for (int k = 0; k < count; k++)
-                {
-                    float h = Hash(perim * 0.13f + k * 7.31f, b.poly[0].x + k);
-                    SpawnWalker(walkers[(nWalkers + k) % walkers.Count], dress, path, perim * (k + h * 0.5f) / count, h > 0.5f, 1.1f + h * 0.4f);
-                    nWalkers++;
-                }
-            }
+                nWalkers = FillWalkers(b, dress, walkers, nWalkers);
 
             // Courtyard park: playground at the most interior point, trees around it.
             int best = -1, bestD = 0, area = 0;
@@ -381,6 +376,69 @@ public static partial class EuroBlockLayout
         inst.transform.position = new Vector3(p.x, GroundY, p.z);
         if (inst.GetComponentsInChildren<Renderer>().Length > 0) Ground(inst, p);
         return inst;
+    }
+
+    const string TerrainScene = "Assets/Scenes/israeli_terrain.unity";
+
+    [MenuItem("Tools/Euro Blocks/Add More Pedestrians")]
+    public static void AddMorePedestriansMenu() { Debug.Log(RefreshPedestrians()); }
+
+    // Used by Unity batchmode so the open city scene is saved with the new crowd.
+    public static void AddMorePedestriansBatch()
+    {
+        var scene = EditorSceneManager.OpenScene(TerrainScene);
+        Debug.Log(RefreshPedestrians());
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+    }
+
+    static string RefreshPedestrians()
+    {
+        var root = GameObject.Find("EuroBlocks");
+        if (root == null) return "EuroBlocks not in the open scene";
+        var existing = root.GetComponentsInChildren<CityWalker>(true);
+        for (int i = 0; i < existing.Length; i++)
+            if (existing[i] != null) Undo.DestroyObjectImmediate(existing[i].gameObject);
+
+        var walkers = new List<GameObject>();
+        foreach (var p in WalkerPaths)
+        {
+            var w = AssetDatabase.LoadAssetAtPath<GameObject>(p);
+            if (w != null) walkers.Add(w);
+        }
+        if (walkers.Count == 0) return "missing Walking.fbx";
+
+        var blocks = CollectBlocks(BuildKindGrid(), root.transform);
+        int n = 0;
+        foreach (var b in blocks)
+            n = FillWalkers(b, Dressing(b.block), walkers, n);
+        return "pedestrians " + n + " on " + blocks.Count + " blocks";
+    }
+
+    static int FillWalkers(BlockInfo b, Transform dress, List<GameObject> walkers, int nWalkers)
+    {
+        nWalkers = FillSide(b, dress, walkers, nWalkers, 1.45f, false);
+        return FillSide(b, dress, walkers, nWalkers, 2.55f, true);
+    }
+
+    static int FillSide(BlockInfo b, Transform dress, List<GameObject> walkers, int nWalkers, float inset, bool reverse)
+    {
+        var loop = Offset(b.poly, inset);
+        float perim = 0f;
+        for (int i = 0; i < loop.Count; i++) perim += Vector3.Distance(loop[i], loop[(i + 1) % loop.Count]);
+        int count = Mathf.FloorToInt(perim / WalkerSpacing);
+        if (count < 1 && perim > 55f) count = 1;
+        count = Mathf.Min(count, MaxWalkersPerSide);
+        if (count <= 0) return nWalkers;
+        var path = new Vector3[loop.Count];
+        for (int i = 0; i < loop.Count; i++) path[i] = new Vector3(loop[i].x, GroundY, loop[i].z);
+        for (int k = 0; k < count; k++)
+        {
+            float h = Hash(perim * 0.13f + k * 7.31f + inset, b.poly[0].x + k);
+            SpawnWalker(walkers[(nWalkers + k) % walkers.Count], dress, path, perim * (k + 0.35f) / count, reverse, 1.05f + h * 0.55f);
+            nWalkers++;
+        }
+        return nWalkers;
     }
 
     static int Pick(float h, int mul, int count)
