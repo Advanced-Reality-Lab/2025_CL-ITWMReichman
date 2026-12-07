@@ -7,25 +7,32 @@ public class CityWalker : MonoBehaviour
     public float speed = 1.3f;
     public float distance;          // current distance along the loop
     public bool reverse;
-
-    const float ActiveDistance = 48f;
+    [Tooltip("Sideways shift from the path, so two people can walk side by side on the same loop.")]
+    public float sideOffset;
+    [Tooltip("Part of a pair or group. Play mode keeps it instead of thinning the crowd.")]
+    public bool companion;
+    [Range(0f, 1f)] public float animPhase;   // so people walking together don't step in lockstep
 
     float[] _cum;
     float _total;
     Renderer[] _renderers;
     Animation[] _anims;
     bool _shown = true;
+    PersonDetail _detail;
 
     void Start()
     {
         Prepare();
-        _renderers = GetComponentsInChildren<Renderer>(true);
+        // Skinned parts are switched by PersonDetail; this list is the props.
+        _renderers = System.Array.FindAll(GetComponentsInChildren<Renderer>(true), r => !(r is SkinnedMeshRenderer));
         _anims = GetComponentsInChildren<Animation>(true);
+        _detail = new PersonDetail(gameObject);
         foreach (var anim in _anims)
         {
             anim.wrapMode = WrapMode.Loop;
             if (anim.clip != null) anim[anim.clip.name].speed = speed / 1.3f;
             anim.Play();
+            if (anim.clip != null && animPhase > 0f) anim[anim.clip.name].normalizedTime = animPhase;
         }
     }
 
@@ -43,9 +50,13 @@ public class CityWalker : MonoBehaviour
         var cam = Camera.main;
         if (cam != null)
         {
-            float reach = ActiveDistance * ActiveDistance;
-            bool show = (transform.position - cam.transform.position).sqrMagnitude <= reach;
+            // Hidden only past the far clip plane, where the fog is already solid,
+            // so nobody can be seen popping in.
+            float reach = cam.farClipPlane * cam.farClipPlane;
+            float d2 = (transform.position - cam.transform.position).sqrMagnitude;
+            bool show = d2 <= reach;
             if (show != _shown) SetShown(show);
+            if (_detail != null) _detail.Update(d2, show);
             if (!show)
             {
                 if (_cum == null) Prepare();
@@ -77,6 +88,8 @@ public class CityWalker : MonoBehaviour
         Vector3 dir;
         transform.position = Sample(distance, out dir);
         if (reverse) dir = -dir;
+        if (sideOffset != 0f && dir.sqrMagnitude > 1e-4f)
+            transform.position += Vector3.Cross(Vector3.up, dir).normalized * sideOffset;
         if (dir.sqrMagnitude > 1e-4f)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir, Vector3.up), 6f * dt);
     }

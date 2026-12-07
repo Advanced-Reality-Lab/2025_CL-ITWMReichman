@@ -31,8 +31,8 @@ public static partial class EuroBlockLayout
     };
     const string AuraDir = "Assets/Aura Landscape/Prefabs/";
     static readonly string[] WalkerPaths = { "Assets/Walking.fbx", "Assets/Walking (1).fbx" };
-    const float WalkerSpacing = 58f;    // metres of sidewalk per pedestrian, each direction
-    const int MaxWalkersPerSide = 8;
+    const float WalkerSpacing = 140f;   // metres of sidewalk per pedestrian, each direction
+    const int MaxWalkersPerSide = 1;
     const float WalkerScale = 0.82f;
 
     static void SpawnWalker(GameObject model, Transform parent, Vector3[] path, float startDist, bool reverse, float speed)

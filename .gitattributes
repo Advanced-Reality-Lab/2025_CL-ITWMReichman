@@ -1,1 +1,9 @@
 Assets/IsraeliStreet/Buildings/Meshy_Bauhaus_Grap.glb filter=lfs diff=lfs merge=lfs -text
+# Large binaries for the Israeli street route scene
+Assets/IsraeliStreet/Buildings/LowPoly/*.glb filter=lfs diff=lfs merge=lfs -text
+Assets/IsraeliStreet/Buildings/*_NoRoof.glb filter=lfs diff=lfs merge=lfs -text
+Assets/IsraeliStreet/People/*.png filter=lfs diff=lfs merge=lfs -text
+Assets/IsraeliStreet/BuildingBoxes/*.png filter=lfs diff=lfs merge=lfs -text
+Assets/IsraeliStreet/BuildingBoxes/*.asset filter=lfs diff=lfs merge=lfs -text
+Assets/Scenes/israeli_route.unity filter=lfs diff=lfs merge=lfs -text
+Assets/Scenes/israeli_route/*.asset filter=lfs diff=lfs merge=lfs -text

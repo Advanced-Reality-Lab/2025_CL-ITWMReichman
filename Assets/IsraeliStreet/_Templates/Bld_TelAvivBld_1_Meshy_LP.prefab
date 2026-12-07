@@ -1,0 +1,87 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &1767579981416743554
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 314027636383785429, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -1901923605265949594, guid: f8c3c95c44cef47e2835b568be32db9c, type: 3}
+    - target: {fileID: 4375394119309456424, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -1901923605265949594, guid: 95b1c7788211b4c3fbd6ef9e42d68d21, type: 3}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 5.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 5.865807
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -7
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4977408598020136260, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7302055723765144627, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_Name
+      value: Bld_TelAvivBld_1_Meshy_LP
+      objectReference: {fileID: 0}
+    - target: {fileID: 8929165950101423326, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_Size
+      value: 1.8996608
+      objectReference: {fileID: 0}
+    - target: {fileID: 8929165950101423326, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalReferencePoint.x
+      value: 0.0009993911
+      objectReference: {fileID: 0}
+    - target: {fileID: 8929165950101423326, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalReferencePoint.y
+      value: -0.0007006526
+      objectReference: {fileID: 0}
+    - target: {fileID: 8929165950101423326, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LocalReferencePoint.z
+      value: -0.0013207793
+      objectReference: {fileID: 0}
+    - target: {fileID: 8929165950101423326, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
+      propertyPath: m_LODs.Array.data[0].screenRelativeHeight
+      value: 0.002
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 78fe92c3814fb405b8b851f9c13c96d8, type: 3}
