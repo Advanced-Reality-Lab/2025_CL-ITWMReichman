@@ -247,7 +247,7 @@ public static class BuildingBoxes
                     if (src == null || map.ContainsKey(src)) continue;
                     int c, tot;
                     var trimmedMesh = TrimAbove(src, mf.transform.localToWorldMatrix, roofY + ClutterAbove, out c, out tot);
-                    Straighten(trimmedMesh, inst.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix, StraightenNormals.Contains(name));
+                    Straighten(trimmedMesh, inst.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix, true);
                     string mp = Dir + "/" + name + "_" + mf.name + "_roofless.asset";
                     var oldM = AssetDatabase.LoadAssetAtPath<Mesh>(mp);
                     if (oldM != null) { EditorUtility.CopySerialized(trimmedMesh, oldM); Object.DestroyImmediate(trimmedMesh); trimmedMesh = oldM; oldM.MarkModified(); oldM.UploadMeshData(false); EditorUtility.SetDirty(oldM); }
@@ -500,27 +500,13 @@ public static class BuildingBoxes
         return m;
     }
 
-    // Wavy walls (generated meshes) catch the light in every crease. Pull each normal that is
-    // close to a wall or roof direction of the building onto that direction, so walls shade flat;
-    // edges, sills and other surfaces in between keep their own shading.
-    static readonly HashSet<string> StraightenNormals = new HashSet<string> { "Bld_ApartmentBuilding", "Bld_ApartmentBuilding_LP" };
-
-    static void Straighten(Mesh m, Matrix4x4 meshToRoot, bool snapNormals)
+    // Generated meshes carry normals that wander off the walls they sit on, so flat walls catch
+    // the light in smears and wedges. Triangles that lie on a wall, floor or ceiling plane of the
+    // building get exactly that direction (hard edge where two walls meet); curved parts such as
+    // rounded balconies are shaded smoothly from their own triangles.
+    static void Straighten(Mesh m, Matrix4x4 meshToRoot, bool flatWalls)
     {
-        var rootToMesh = meshToRoot.inverse;
-        Vector3[] axes = { Vector3.right, Vector3.left, Vector3.forward, Vector3.back, Vector3.up, Vector3.down };
-        for (int i = 0; i < axes.Length; i++) axes[i] = rootToMesh.MultiplyVector(axes[i]).normalized;
-        var n = m.normals;
-        var n0 = (Vector3[])n.Clone();
-        for (int i = 0; i < n.Length; i++)
-        {
-            Vector3 best = axes[0]; float bd = -2f;
-            foreach (var a in axes) { float d = Vector3.Dot(n[i], a); if (d > bd) { bd = d; best = a; } }
-            if (!snapNormals || bd < 0.35f) continue;                    // more than ~70 degrees off: a real edge
-            float k = Mathf.InverseLerp(0.35f, 0.55f, bd);  // fade in, no hard seam
-            n[i] = Vector3.Slerp(n[i], best, k).normalized;
-        }
-        m.normals = n;
+        var n0 = m.normals;
 
         // Some triangles are wound backwards; the double-sided shader then lights them from
         // behind and they show up as dark or bright shards. Turn them to face their normals.
@@ -535,7 +521,132 @@ public static class BuildingBoxes
             }
             m.SetTriangles(t, s, false);
         }
+        if (flatWalls) FlatWalls(m, meshToRoot);
         m.RecalculateTangents();
+    }
+
+    const float WallSnapCos = 0.906f;    // within 25 degrees of a wall/floor direction: lies on that plane
+    const float CreaseCos = 0.5f;        // curved parts blend only across bends under 60 degrees
+
+    // Rebuilds the normals from the triangles alone (expects outward winding). Vertices are split
+    // where neighbouring triangles want different normals, so each wall shades as one flat plane.
+    public static void FlatWalls(Mesh m, Matrix4x4 meshToRoot)
+    {
+        var rootToMesh = meshToRoot.inverse;
+        Vector3[] axes = { Vector3.right, Vector3.left, Vector3.up, Vector3.down, Vector3.forward, Vector3.back };
+        for (int i = 0; i < axes.Length; i++) axes[i] = rootToMesh.MultiplyVector(axes[i]).normalized;
+
+        var v = m.vertices;
+        int subs = m.subMeshCount;
+        var tris = new int[subs][];
+        int triCount = 0;
+        for (int s = 0; s < subs; s++) { tris[s] = m.GetTriangles(s); triCount += tris[s].Length / 3; }
+
+        // Face normal, area and wall group (0-5 = axis, 6 = curved) of every triangle.
+        var fn = new Vector3[triCount]; var fa = new float[triCount]; var group = new int[triCount];
+        var weld = new Dictionary<Vector3Int, List<int>>();   // position -> triangles touching it
+        int f = 0;
+        for (int s = 0; s < subs; s++)
+            for (int k = 0; k + 2 < tris[s].Length; k += 3, f++)
+            {
+                var c = Vector3.Cross(v[tris[s][k + 1]] - v[tris[s][k]], v[tris[s][k + 2]] - v[tris[s][k]]);
+                float len = c.magnitude;
+                fa[f] = len * 0.5f;
+                fn[f] = len > 1e-12f ? c / len : Vector3.up;
+                int best = 0; float bd = -2f;
+                for (int a = 0; a < 6; a++) { float d = Vector3.Dot(fn[f], axes[a]); if (d > bd) { bd = d; best = a; } }
+                group[f] = bd >= WallSnapCos ? best : 6;
+                if (group[f] == 6)
+                    for (int j = 0; j < 3; j++)
+                    {
+                        var key = WeldKey(v[tris[s][k + j]]);
+                        List<int> list;
+                        if (!weld.TryGetValue(key, out list)) weld[key] = list = new List<int>();
+                        list.Add(f);
+                    }
+            }
+
+        // One output vertex per (source vertex, normal) pair.
+        var remap = new Dictionary<long, int>();
+        var srcIndex = new List<int>();
+        var normals = new List<Vector3>();
+        var newTris = new int[subs][];
+        f = 0;
+        for (int s = 0; s < subs; s++)
+        {
+            newTris[s] = new int[tris[s].Length];
+            for (int k = 0; k + 2 < tris[s].Length; k += 3, f++)
+                for (int j = 0; j < 3; j++)
+                {
+                    int vi = tris[s][k + j];
+                    Vector3 nn; long code;
+                    if (group[f] < 6) { nn = axes[group[f]]; code = 1L << 30 | (long)group[f]; }
+                    else
+                    {
+                        nn = Vector3.zero;
+                        foreach (int g in weld[WeldKey(v[vi])])
+                            if (Vector3.Dot(fn[g], fn[f]) > CreaseCos) nn += fn[g] * fa[g];
+                        nn = nn.sqrMagnitude > 1e-20f ? nn.normalized : fn[f];
+                        code = (long)Mathf.RoundToInt((nn.x + 1f) * 511f) << 20 | (long)Mathf.RoundToInt((nn.y + 1f) * 511f) << 10 | (long)Mathf.RoundToInt((nn.z + 1f) * 511f);
+                    }
+                    long rk = (long)vi << 31 | code;
+                    int ni;
+                    if (!remap.TryGetValue(rk, out ni))
+                    {
+                        ni = srcIndex.Count; remap[rk] = ni;
+                        srcIndex.Add(vi); normals.Add(nn);
+                    }
+                    newTris[s][k + j] = ni;
+                }
+        }
+
+        // Copy every other vertex attribute over to the split vertices.
+        var uvs = new List<Vector4>[8];
+        for (int ch = 0; ch < 8; ch++)
+            if (m.HasVertexAttribute((UnityEngine.Rendering.VertexAttribute)((int)UnityEngine.Rendering.VertexAttribute.TexCoord0 + ch)))
+            { uvs[ch] = new List<Vector4>(); m.GetUVs(ch, uvs[ch]); }
+        var cols = m.colors;
+        var pos = new Vector3[srcIndex.Count];
+        var outCols = cols.Length > 0 ? new Color[srcIndex.Count] : null;
+        var outUvs = new List<Vector4>[8];
+        for (int ch = 0; ch < 8; ch++) if (uvs[ch] != null) outUvs[ch] = new List<Vector4>(srcIndex.Count);
+        for (int i = 0; i < srcIndex.Count; i++)
+        {
+            int si = srcIndex[i];
+            pos[i] = v[si];
+            if (outCols != null) outCols[i] = cols[si];
+            for (int ch = 0; ch < 8; ch++) if (outUvs[ch] != null) outUvs[ch].Add(uvs[ch][si]);
+        }
+
+        var bounds = m.bounds;
+        m.Clear();
+        m.indexFormat = pos.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+        m.vertices = pos;
+        m.SetNormals(normals);
+        if (outCols != null) m.colors = outCols;
+        for (int ch = 0; ch < 8; ch++) if (outUvs[ch] != null) m.SetUVs(ch, outUvs[ch]);
+        m.subMeshCount = subs;
+        for (int s = 0; s < subs; s++) m.SetTriangles(newTris[s], s, false);
+        m.bounds = bounds;
+    }
+
+    static Vector3Int WeldKey(Vector3 p) { return new Vector3Int(Mathf.RoundToInt(p.x * 1e4f), Mathf.RoundToInt(p.y * 1e4f), Mathf.RoundToInt(p.z * 1e4f)); }
+
+    // Re-shades the saved roofless meshes in place (Tools/Euro Blocks/Flatten Kept Building Walls).
+    [MenuItem("Tools/Euro Blocks/Flatten Kept Building Walls")]
+    public static void FlattenSavedWalls()
+    {
+        foreach (var guid in AssetDatabase.FindAssets("_roofless t:Mesh", new[] { Dir }))
+        {
+            var p = AssetDatabase.GUIDToAssetPath(guid);
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(p);
+            if (mesh == null) continue;
+            FlatWalls(mesh, Matrix4x4.identity);
+            mesh.RecalculateTangents();
+            mesh.MarkModified(); mesh.UploadMeshData(false);
+            EditorUtility.SetDirty(mesh);
+        }
+        AssetDatabase.SaveAssets();
     }
 
     // Four walls and a roof (no floor), in the building root's own space.

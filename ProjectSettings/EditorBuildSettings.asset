@@ -4,7 +4,10 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/israeli_route.unity
+    guid: f02f7c08e9ab04fd08a43b38567f4cd4
   m_configObjects:
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 5a40bf444c2ceda4ea6f0d815a098bdd, type: 2}
   m_UseUCBPForAssetBundles: 0
